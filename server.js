@@ -5,10 +5,10 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Game, GameError } from './public/game/engine.js';
-import { runBots } from './public/game/bots.js';
+import { Game, GameError } from './docs/game/engine.js';
+import { runBots } from './docs/game/bots.js';
 
-const PUBLIC = fileURLToPath(new URL('./public', import.meta.url));
+const PUBLIC = fileURLToPath(new URL('./docs', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const MAX_ROOMS = 2000;
@@ -151,7 +151,8 @@ export function createServer({ clock = Date.now } = {}) {
     try { full = normalize(join(PUBLIC, decodeURIComponent(path))); } catch { full = ''; }
     if (!full.startsWith(PUBLIC + sep) || !TYPES[extname(full)]) return send(res, 404, { error: 'Not found.' });
     try {
-      const data = await readFile(full);
+      let data = await readFile(full);
+      if (path === '/index.html') data = String(data).replace('data-net="peer"', 'data-net="server"');
       res.writeHead(200, { 'content-type': TYPES[extname(full)], 'cache-control': extname(full) === '.woff2' ? 'public, max-age=31536000' : 'no-cache' });
       res.end(data);
     } catch { send(res, 404, { error: 'Not found.' }); }

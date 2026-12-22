@@ -1,10 +1,13 @@
 import { html, render, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import qrcode from './vendor/qrcode.js';
-import { online, practice, saved, tab } from './net.js';
+import { server, practice } from './net.js';
+import { peer } from './peer.js';
+import { saved, tab } from './store.js';
 import { House, Mark, Sky, Poster } from './art.js';
 
 const NAME = 'Who Dunnit';
-const net = document.documentElement.dataset.practice !== undefined ? practice : online;
+const net = { server, practice, peer }[document.documentElement.dataset.net] ?? peer;
+const solo = net.kind === 'practice';
 
 const ROLE = {
   mafia: { name: 'Mafia', article: 'You are mafia', goal: 'Each night, pick someone to take out. By day, act innocent. You win when the mafia are at least half the town.', night: 'Choose who to take out.', button: 'Take out' },
@@ -107,7 +110,7 @@ function HowTo() {
 
 // ---------- before a game ----------
 function Home({ enter, say }) {
-  const asked = net.practice ? '' : (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+  const asked = solo ? '' : (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
   const old = asked && saved.get('wd:' + asked);
   const [name, setName] = useState(saved.get('wd:name') || '');
   const [code, setCode] = useState(asked);
@@ -133,7 +136,7 @@ function Home({ enter, say }) {
       <input id="name" maxlength="14" autocomplete="nickname" placeholder="What friends call you" value=${name} onInput=${(e) => setName(e.target.value)}/>
       ${mode === 'join' && html`<label for="code">Game code</label>
         <input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value=${code} onInput=${(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}/>`}
-      ${net.practice
+      ${solo
         ? html`<button class="btn big" disabled=${busy}>Play a practice game</button><p class="soft">You play with 7 computer players. Inviting friends comes with the online version.</p>`
         : mode === 'join'
           ? html`<button class="btn big" disabled=${busy}>Join game</button><button type="button" class="btn quiet" onClick=${() => setMode(null)}>Start a new game instead</button>`
@@ -143,7 +146,7 @@ function Home({ enter, say }) {
 }
 
 function Invite({ code, say }) {
-  const link = `${location.origin}/?room=${code}`;
+  const link = `${location.origin}${location.pathname}?room=${code}`;
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   const qr = qrcode(0, 'M');
   qr.addData(link);
@@ -174,9 +177,10 @@ function Lobby({ v, act, say }) {
   const set = (o) => act({ type: 'settings', ...o });
   const [removing, setRemoving] = useState(false);
   return html`<main>
-    <header><h1>${net.practice ? 'Practice game' : 'Gather the town'}</h1>
+    <header><h1>${solo ? 'Practice game' : 'Gather the town'}</h1>
       <p>${n < 4 ? `${plural(n, 'player')} here. You need at least 4.` : `${n} players, ${v.mafiaCount} of them mafia.`}</p></header>
-    ${!net.practice && html`<${Invite} code=${v.code} say=${say}/>`}
+    ${!solo && html`<${Invite} code=${v.code} say=${say}/>`}
+    ${net.kind === 'peer' && host && html`<p class="card soft"><b>This device runs the game.</b> Keep this page open and your screen on. If you leave, the game ends for everyone.</p>`}
     <${Street} v=${v} onPick=${host && removing ? (id) => act({ type: 'kick', target: id }) : null} blocked=${[v.me.id]} tags=${Object.fromEntries(v.players.map((p) => [p.id, removing && p.id !== v.me.id ? 'Tap to remove' : p.id === v.me.id ? 'You' : p.id === v.hostId ? 'Host' : p.bot ? 'Computer' : p.here ? '' : 'Away']))}/>
     ${host && html`<div class="pair"><button class="btn quiet" disabled=${n >= 16} onClick=${() => act({ type: 'addBot' })}>Add computer player</button>
       <button class="btn quiet" disabled=${n < 2} aria-pressed=${removing} onClick=${() => setRemoving(!removing)}>${removing ? 'Done removing' : 'Remove a player'}</button></div>`}
@@ -332,6 +336,7 @@ const Notice = ({ lines, close }) => html`<${Dialog} close=${close} label="Annou
 function Settings({ v, act, prefs, setPref, quit, close }) {
   const [sure, setSure] = useState(false);
   const playing = v && !['lobby', 'over'].includes(v.phase);
+  const ends = v && net.kind === 'peer' && v.hostId === v.me.id; // the game runs on this device
   const onOff = [[false, 'Off'], [true, 'On']];
   return html`<${Dialog} close=${close} label="Settings">
     <h2>Settings</h2>
@@ -339,7 +344,7 @@ function Settings({ v, act, prefs, setPref, quit, close }) {
     <p class="soft">${prefs.voice ? 'This phone reads each announcement aloud.' : 'Each announcement pops up on this phone with an OK button.'}</p>
     ${navigator.vibrate && html`<${Choice} label="Vibrate when something happens" value=${prefs.buzz} onChange=${(on) => setPref('buzz', on)} options=${onOff}/>`}
     ${playing && v.hostId === v.me.id && html`<button class="btn quiet" onClick=${() => { act({ type: 'next', phase: v.phase }); close(); }}>Skip ahead to the next part</button>`}
-    ${v && html`<button class="btn quiet" onClick=${() => (sure || !playing ? quit() : setSure(true))}>${sure ? 'Yes, leave for good' : 'Leave game'}</button>`}
+    ${v && html`<button class="btn quiet" onClick=${() => (sure || (!playing && !ends) ? quit() : setSure(true))}>${!sure ? 'Leave game' : ends ? 'Yes, end it for everyone' : 'Yes, leave for good'}</button>`}
     <button class="btn" onClick=${close}>Done</button><//>`;
 }
 const Gear = ({ open }) => html`<button class="btn quiet gear" aria-label="Settings" onClick=${open}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>`;
@@ -347,7 +352,7 @@ const Gear = ({ open }) => html`<button class="btn quiet gear" aria-label="Setti
 // ---------- the app ----------
 function App() {
   const [session, setSession] = useState(() => {
-    if (net.practice) return null;
+    if (solo) return null;
     const cur = tab.get('wd:cur');
     const room = new URLSearchParams(location.search).get('room')?.toUpperCase();
     return cur && (!room || room === cur) ? saved.get('wd:' + cur) : null;
@@ -368,7 +373,7 @@ function App() {
   const forget = () => {
     if (session) saved.set('wd:' + session.code, null);
     tab.set('wd:cur', null);
-    if (!net.practice) history.replaceState(null, '', location.pathname);
+    if (!solo) history.replaceState(null, '', location.pathname);
     setOpen(null); setNotice(null); setV(null); setSession(null);
   };
   useEffect(() => {
@@ -383,7 +388,7 @@ function App() {
 
   const enter = (s) => {
     const name = s.name ?? saved.get('wd:name');
-    if (!net.practice) { saved.set('wd:' + s.code, { ...s, name }); tab.set('wd:cur', s.code); history.replaceState(null, '', '?room=' + s.code); }
+    if (!solo) { saved.set('wd:' + s.code, { ...s, name }); tab.set('wd:cur', s.code); history.replaceState(null, '', '?room=' + s.code); }
     setSession(s);
   };
   const act = async (a) => { try { await link.current.act(a); return true; } catch (e) { say(e.message); return false; } };
@@ -418,7 +423,7 @@ function App() {
   const P = { v, act, say };
   const key = phase + (v?.round ?? '');
   return html`<${Sky}/>
-    ${v && html`<nav><span>${net.practice ? NAME : v.code}</span><${Clock} v=${v} offset=${offset.current}/><div>${playing && html`<button class="btn quiet" onClick=${() => setOpen('role')}>My role</button>`}<${Gear} open=${() => setOpen('settings')}/></div></nav>`}
+    ${v && html`<nav><span>${solo ? NAME : v.code}</span><${Clock} v=${v} offset=${offset.current}/><div>${playing && html`<button class="btn quiet" onClick=${() => setOpen('role')}>My role</button>`}<${Gear} open=${() => setOpen('settings')}/></div></nav>`}
     ${!v && html`<div class="corner"><${Gear} open=${() => setOpen('settings')}/></div>`}
     ${!session ? html`<${Home} enter=${enter} say=${say}/>`
       : !v ? html`<p class="boot">Finding your seat…</p>`
@@ -433,7 +438,7 @@ function App() {
 ${open === 'settings' && html`<${Settings} v=${v} act=${act} prefs=${prefs} setPref=${setPref} quit=${quit} close=${() => setOpen(null)}/>`}
     ${open === 'role' && playing && html`<${Dialog} label="Your role" close=${() => setOpen(null)}><${RoleCard} v=${v}/><button class="btn" onClick=${() => setOpen(null)}>Hide</button><//>`}
     ${notice && v && html`<${Notice} key=${key} lines=${notice.lines} close=${() => setNotice(null)}/>`}
-    <div class="toast" role="status" aria-live="polite">${!up && session ? html`<p>Reconnecting…</p>` : toast && html`<p>${toast.text}</p>`}</div>`;
+    <div class="toast" role="status" aria-live="polite">${!up && session ? html`<p>${net.kind === 'peer' ? 'Lost the host. Trying to reconnect…' : 'Reconnecting…'}</p>` : toast && html`<p>${toast.text}</p>`}</div>`;
 }
 
 const root = document.getElementById('app');
