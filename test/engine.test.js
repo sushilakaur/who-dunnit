@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, autoMafia, GameError } from '../public/game/engine.js';
-import { runBots } from '../public/game/bots.js';
+import { Game, autoMafia, GameError } from '../docs/game/engine.js';
+import { runBots } from '../docs/game/bots.js';
 
 const rng = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 function setup(roles, settings = {}) {
@@ -137,4 +137,18 @@ test('300 full bot games finish, never leak, and are winnable by both sides', ()
   }
   console.log('wins', wins);
   assert.ok(wins.town > 30 && wins.mafia > 30);
+});
+
+test('a paused or reloaded game carries on where it stopped', () => {
+  const { g, ps: [m, , , v1] } = setup(['mafia', 'doctor', 'detective', 'villager', 'villager']);
+  lock(g, m, v1);
+  const left = g.deadline - 2000;
+  const back = Object.assign(new Game('TEST', { now: 0 }), JSON.parse(JSON.stringify(g)), { random: g.random });
+  back.pause(600000);
+  back.tick(602000);
+  assert.equal(back.phase, 'night');
+  assert.equal(back.deadline - 602000, left);
+  back.advance(603000);
+  assert.equal(back.dawn.killed, v1.id);
+  assert.equal(back.get(v1.id).alive, false);
 });

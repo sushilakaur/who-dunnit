@@ -1,11 +1,7 @@
-// Two ways to play the same game: against the server, or practice inside this page.
-const store = (area) => ({
-  get(k) { try { return JSON.parse(area().getItem(k)); } catch { return null; } },
-  set(k, v) { try { v === null ? area().removeItem(k) : area().setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
-});
-export const saved = store(() => localStorage);
-export const tab = store(() => sessionStorage);
-
+// Ways to play the same game. The data-net attribute on <html> picks one:
+//   peer      the host's browser runs it and friends connect to it (GitHub Pages)
+//   server    server.js runs it
+//   practice  alone, against computer players
 async function post(path, body) {
   let r;
   try {
@@ -16,8 +12,8 @@ async function post(path, body) {
   return data;
 }
 
-export const online = {
-  practice: false,
+export const server = {
+  kind: 'server',
   create: (name) => post('/api/create', { name }),
   join: (code, name) => post('/api/join', { code, name }),
   connect(s, onView, onStatus) {
@@ -44,7 +40,7 @@ export const online = {
 };
 
 export const practice = {
-  practice: true,
+  kind: 'practice',
   async create(name) {
     const [{ Game }, { runBots }] = await Promise.all([import('./game/engine.js'), import('./game/bots.js')]);
     const game = new Game('SOLO');

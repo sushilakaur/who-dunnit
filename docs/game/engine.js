@@ -220,6 +220,14 @@ export class Game {
     }
   }
 
+  // The device running the game was asleep for a while: carry on where it stopped.
+  pause(ms) {
+    if (!(ms > 0)) return;
+    this.phaseStart += ms;
+    if (this.deadline) this.deadline += ms;
+    for (const p of this.players) p.awaySince += ms;
+  }
+
   // Called about twice a second. Returns true when something changed.
   tick(now) {
     let changed = false;
