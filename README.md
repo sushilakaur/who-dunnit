@@ -1,26 +1,31 @@
 # Who Dunnit
 
-Your online Mafia game which requires no god. The server deals the roles, runs the night, counts the votes and calls the winner.
+Your online Mafia game which requires no god. The game deals the roles, runs the night, counts the votes and calls the winner.
 
-## Run it
-You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
+## Play on GitHub Pages
+The `docs` folder is the whole site. In the repo's Settings, under Pages, choose **Deploy from a branch**, then `main` and `/docs`.
+
+Pages can't run a server, so the person who starts a game runs it in their browser and friends connect to it.
+
+- The host keeps the page open. If they leave, the game ends. A refresh or a sleeping phone only pauses it.
+- Secret roles are kept in the host's browser. The game never shows them, but a host who digs through developer tools could find them.
+- Players find each other through the free public [PeerJS](https://peerjs.com) service. A few strict work or school networks may block the connection.
+
+## Run it with a server instead
+`server.js` runs the same game with no host and keeps the roles on the server. You need [Node.js](https://nodejs.org) 20 or newer.
 
     node server.js
 
-It prints two addresses. Open the first on this computer. Friends on the same Wi-Fi open the second on their phones.
+It prints an address for this computer and one for phones on the same Wi-Fi.
 
-## Put it online with Render
-[Set it up on Render](https://render.com/deploy?repo=https://github.com/sushilakaur/who-dunnit). `render.yaml` holds the settings and picks the free plan.
-
-- The free plan goes to sleep after 15 minutes with no visitors, and takes about a minute to wake. Open pages check in every 4 minutes, so it stays awake during a game.
-- Games live in memory. They end if the server restarts, which includes each new upload to `main`.
-- Run one copy only.
+To put it online, [set it up on Render](https://render.com/deploy?repo=https://github.com/sushilakaur/who-dunnit). `render.yaml` picks the free plan. It sleeps after 15 minutes with no visitors and takes about a minute to wake; open pages check in every 4 minutes, so it stays awake during a game. Games end if the server restarts. Run one copy only.
 
 ## Where things are
-- `public/game/engine.js`: every rule. `view()` decides what each player may see.
-- `public/game/bots.js`: computer players.
+- `docs/game/engine.js`: every rule. `view()` decides what each player may see.
+- `docs/game/bots.js`: computer players.
+- `docs/peer.js`: games run by the host's browser.
 - `server.js`: rooms, joining, live updates.
-- `public/app.js`, `art.js`, `style.css`: the screens. Change the game's name with `NAME` in `app.js`, plus the title in `index.html`.
-- Practice mode (no server): add `data-practice` to the `<html>` tag.
+- `docs/app.js`, `art.js`, `style.css`: the screens. Change the game's name with `NAME` in `app.js`, plus the title in `index.html`.
+- `data-net` on the `<html>` tag picks how players connect: `peer`, `server` or `practice` (alone). `server.js` sets it by itself.
 
 `npm test` runs the rules, privacy and server tests.
