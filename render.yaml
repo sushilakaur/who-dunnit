@@ -1,0 +1,10 @@
+# Lets Render set the game up from this repo: https://render.com/deploy?repo=https://github.com/sushilakaur/who-dunnit
+services:
+  - type: web
+    name: who-dunnit
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz

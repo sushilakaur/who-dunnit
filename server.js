@@ -59,8 +59,10 @@ export function createServer({ clock = Date.now } = {}) {
 
   // A small per-address limit so nobody can guess codes or flood the server.
   const buckets = new Map();
-  const allow = (req, cost, cap = 60, perSec = 6) => {
-    const ip = String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || req.socket.remoteAddress;
+  const allow = (req, cost, cap = 120, perSec = 12) => {
+    // Behind Render's proxy every socket looks the same, so read the visitor's address from its header.
+    const forwarded = process.env.RENDER && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim());
+    const ip = forwarded || req.socket.remoteAddress;
     const now = Date.now();
     const b = buckets.get(ip) ?? { n: cap, at: now };
     b.n = Math.min(cap, b.n + ((now - b.at) / 1000) * perSec);
