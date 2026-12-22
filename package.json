@@ -1,0 +1,9 @@
+{
+  "name": "who-dunnit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Online Mafia with no moderator: the server deals roles, runs the night and counts the votes.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test test/engine.test.js test/server.test.js" }
+}
