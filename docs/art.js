@@ -21,11 +21,12 @@ const hair = [
 
 export function House({ seat = 0, dead, cls = '' }) {
   const i = seat % 16;
+  const k = seat >> 4; // past 16 houses, the same walls get a new roof and a new neighbour
   return html`<svg class=${'house ' + (dead ? 'dead ' : '') + cls} viewBox="0 0 100 108" aria-hidden="true">
     <path d="M${i % 2 ? 22 : 68} 34V8h11v26Z" fill=${ROOFS[(i + 5) % 16]}/>
     <path d="M12 44h76v64H12Z" fill=${WALLS[i]}/>
     <path d="M74 44h14v64H74Z" fill="#0b2a33" opacity=".17"/>
-    <g fill=${ROOFS[i]}>${roof[(i * 7 + (i >> 2)) % 4]}</g>
+    <g fill=${ROOFS[(i + k * 7) % 16]}>${roof[(i * 7 + (i >> 2) + k) % 4]}</g>
     <path d="M12 48h76v5H12Z" fill="#0b2a33" opacity=".2"/>
     <rect x="28" y="56" width="44" height="38" rx=${i % 3 === 1 ? 19 : 4} class="frame"/>
     <svg x="31" y="59" width="38" height="32" viewBox="31 59 38 32">
@@ -33,8 +34,8 @@ export function House({ seat = 0, dead, cls = '' }) {
       ${dead ? html`<g class="boards"><path d="m29 64 42 6v7l-42-6zM29 84l42-9v7l-42 9z"/></g>` : html`
       <g class="who">
         <path d="M34 96c0-12 32-12 32 0Z" fill=${ROOFS[(i + 3) % 16]}/>
-        <ellipse cx="50" cy="74" rx="12" ry="13" fill=${SKIN[(i * 5) % 6]}/>
-        <g fill=${HAIR[(i * 5 + 1) % 6]}>${hair[i % 5]}</g>
+        <ellipse cx="50" cy="74" rx="12" ry="13" fill=${SKIN[(i * 5 + k * 2) % 6]}/>
+        <g fill=${HAIR[(i * 5 + 1 + k) % 6]}>${hair[(i + k * 2) % 5]}</g>
         <g class="eyes"><circle cx="45.500" cy="75" r="1.700"/><circle cx="54.500" cy="75" r="1.700"/></g>
         <path d=${i % 2 ? 'M46 81q4 3 8 0' : 'M47 81.500h6'} class="mouth"/>
       </g>`}

@@ -33,7 +33,7 @@ function assertNoLeak(g, now) {
   }
 }
 
-test('mafia count scales', () => assert.deepEqual([4, 6, 7, 10, 11, 14, 15].map(autoMafia), [1, 1, 2, 2, 3, 3, 4]));
+test('mafia count scales', () => assert.deepEqual([4, 6, 7, 10, 11, 14, 15, 19, 23, 25].map(autoMafia), [1, 1, 2, 2, 3, 3, 4, 5, 6, 6]));
 
 test('mafia kill, doctor save, detective result', () => {
   const { g, ps: [m, d, c, v1, v2, v3] } = setup(['mafia', 'doctor', 'detective', 'villager', 'villager', 'villager']);
@@ -125,7 +125,7 @@ test('300 full bot games finish, never leak, and are winnable by both sides', ()
     g.settings.mode = s % 2 ? 'online' : 'room';
     g.settings.reveal = s % 3 !== 0;
     const host = g.join('Host', 0); g.setConnected(host.id, true, 0);
-    const n = 4 + (s % 13);
+    const n = 4 + (s % 22);
     for (let i = 1; i < n; i++) g.act(host.id, { type: 'addBot' }, 0);
     host.bot = true;
     g.act(host.id, { type: 'start' }, 0);
@@ -151,4 +151,16 @@ test('a paused or reloaded game carries on where it stopped', () => {
   back.advance(603000);
   assert.equal(back.dawn.killed, v1.id);
   assert.equal(back.get(v1.id).alive, false);
+});
+
+test('25 players fit and a 26th is turned away', () => {
+  const g = new Game('FULL', { now: 0, random: rng(5) });
+  const host = g.join('Host', 0);
+  for (let i = 1; i < 25; i++) g.act(host.id, { type: 'addBot' }, 0);
+  assert.equal(g.players.length, 25);
+  assert.equal(new Set(g.players.map((p) => p.name)).size, 25);
+  assert.throws(() => g.join('Late', 0), /full \(25 players\)/);
+  g.act(host.id, { type: 'settings', mafia: 6 }, 0);
+  g.act(host.id, { type: 'start' }, 0);
+  assert.equal(g.players.filter((p) => p.role === 'mafia').length, 6);
 });

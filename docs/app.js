@@ -1,5 +1,6 @@
 import { html, render, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import qrcode from './vendor/qrcode.js';
+import { MIN_PLAYERS, MAX_PLAYERS, maxMafia } from './game/engine.js';
 import { server, practice } from './net.js';
 import { peer } from './peer.js';
 import { saved, tab } from './store.js';
@@ -37,7 +38,7 @@ function Clock({ v, offset }) {
 function Street({ v, onPick, picked, blocked = [], tags = {}, votes = {} }) {
   const over = v.phase === 'over';
   const few = v.players.length <= (v.settings.mode === 'online' ? 6 : 9);
-  return html`<ul class=${'street' + (few ? ' few' : '')}>${v.players.map((p) => {
+  return html`<ul class=${'street' + (few ? ' few' : v.players.length > 16 ? ' many' : '')}>${v.players.map((p) => {
     const can = onPick && p.alive && !blocked.includes(p.id);
     const hat = !over && !v.me.alive && p.role === 'mafia';
     const note = p.id === v.me.id ? 'You' : null;
@@ -101,6 +102,7 @@ function HowTo() {
   return html`<details class="card how"><summary>How to play</summary>
     <p>Most of you are honest townsfolk. A few are secretly mafia. The game deals the roles and runs everything, so nobody has to sit out as the moderator.</p>
     <dl>
+      <dt>Players</dt><dd>At least ${MIN_PLAYERS} and at most ${MAX_PLAYERS}. It is best with 7 or more. Computer players can fill empty places.</dd>
       <dt>Night</dt><dd>Everyone taps a house. The mafia pick someone to take out, the doctor protects one person, the detective checks one person. Villagers mark a private hunch, so nobody can tell who has a role.</dd>
       <dt>Day</dt><dd>You find out what happened, then argue about who did it.</dd>
       <dt>Vote</dt><dd>The person with the most votes is out. A tie means nobody goes.</dd>
@@ -128,7 +130,7 @@ function Home({ enter, say }) {
     } catch (err) { say(err.message); setBusy(false); }
   };
   return html`<main class="home">
-    <header><h1>${NAME}</h1><p>Mafia, with no god needed.</p></header>
+    <header><h1>${NAME}</h1><p>Mafia, with no god needed.</p><p>${MIN_PLAYERS} to ${MAX_PLAYERS} players.</p></header>
     <${Poster}/>
     <div class="under"><form class="card" onSubmit=${go}>
       ${old && html`<button type="button" class="btn big" onClick=${() => enter(old)}>Rejoin as ${old.name}</button><p class="soft or">or join as someone new</p>`}
@@ -178,23 +180,23 @@ function Lobby({ v, act, say }) {
   const [removing, setRemoving] = useState(false);
   return html`<main>
     <header><h1>${solo ? 'Practice game' : 'Gather the town'}</h1>
-      <p>${n < 4 ? `${plural(n, 'player')} here. You need at least 4.` : `${n} players, ${v.mafiaCount} of them mafia.`}</p></header>
+      <p>${n < MIN_PLAYERS ? `${plural(n, 'player')} here. You need at least ${MIN_PLAYERS}, and can have up to ${MAX_PLAYERS}.` : n >= MAX_PLAYERS ? `${n} players, ${v.mafiaCount} of them mafia. The town is full.` : `${n} players, ${v.mafiaCount} of them mafia. Room for ${MAX_PLAYERS - n} more.`}</p></header>
     ${!solo && html`<${Invite} code=${v.code} say=${say}/>`}
     ${net.kind === 'peer' && host && html`<p class="card soft"><b>This device runs the game.</b> Keep this page open and your screen on. If you leave, the game ends for everyone.</p>`}
     <${Street} v=${v} onPick=${host && removing ? (id) => act({ type: 'kick', target: id }) : null} blocked=${[v.me.id]} tags=${Object.fromEntries(v.players.map((p) => [p.id, removing && p.id !== v.me.id ? 'Tap to remove' : p.id === v.me.id ? 'You' : p.id === v.hostId ? 'Host' : p.bot ? 'Computer' : p.here ? '' : 'Away']))}/>
-    ${host && html`<div class="pair"><button class="btn quiet" disabled=${n >= 16} onClick=${() => act({ type: 'addBot' })}>Add computer player</button>
+    ${host && html`<div class="pair"><button class="btn quiet" disabled=${n >= MAX_PLAYERS} onClick=${() => act({ type: 'addBot' })}>Add computer player</button>
       <button class="btn quiet" disabled=${n < 2} aria-pressed=${removing} onClick=${() => setRemoving(!removing)}>${removing ? 'Done removing' : 'Remove a player'}</button></div>`}
     <section class="card">
       <h2>${host ? 'Set up the game' : 'Game setup'}</h2>
       <${Choice} off=${!host} label="Where is everyone?" value=${s.mode} onChange=${(mode) => set({ mode })} options=${[['room', 'Same room'], ['online', 'Different places']]}/>
       <p class="soft">${s.mode === 'room' ? 'You talk out loud, so chat is off. News pops up on every phone. To hear it read aloud, turn on voice in Settings.' : 'Chat is on, with a private one for the mafia at night. A group call makes it even better.'}</p>
       <${Choice} off=${!host} label="Time to talk each day" value=${s.talk} onChange=${(talk) => set({ talk })} options=${[[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min'], [8, '8 min']]}/>
-      <${Choice} off=${!host} label="Number of mafia" value=${s.mafia} onChange=${(mafia) => set({ mafia })} options=${[[0, 'Auto'], [1, '1'], [2, '2'], [3, '3'], [4, '4']].filter(([k]) => k === 0 || k <= Math.max(1, Math.floor((n - 1) / 2)))}/>
+      <${Choice} off=${!host} label="Number of mafia" value=${s.mafia} onChange=${(mafia) => set({ mafia })} options=${[[0, 'Auto'], ...Array.from({ length: maxMafia(n) }, (_, i) => [i + 1, String(i + 1)])]}/>
       <${Choice} off=${!host} label="When someone is out" value=${s.reveal} onChange=${(reveal) => set({ reveal })} options=${[[true, 'Show their role'], [false, 'Keep it secret']]}/>
     </section>
     <${Chat} v=${v} act=${act}/>
     <${HowTo}/>
-    <div class="bar">${host ? html`<button class="btn big" disabled=${n < 4} onClick=${() => act({ type: 'start' })}>${n < 4 ? `Waiting for ${plural(4 - n, 'more player')}` : 'Start the game'}</button>` : html`<p>Waiting for ${nameOf(v, v.hostId)} to start.</p>`}</div>
+    <div class="bar">${host ? html`<button class="btn big" disabled=${n < MIN_PLAYERS} onClick=${() => act({ type: 'start' })}>${n < MIN_PLAYERS ? `Waiting for ${plural(MIN_PLAYERS - n, 'more player')}` : 'Start the game'}</button>` : html`<p>Waiting for ${nameOf(v, v.hostId)} to start.</p>`}</div>
   </main>`;
 }
 

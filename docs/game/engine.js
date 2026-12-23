@@ -3,7 +3,8 @@
 // sends each player view(playerId), which is the ONLY thing a player may see.
 
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 16;
+export const MAX_PLAYERS = 25;
+export const MAX_MAFIA = 6;
 export const ROLES = ['mafia', 'doctor', 'detective', 'villager'];
 
 const SEC = 1000;
@@ -17,8 +18,9 @@ const LOBBY_GONE = 10 * 60 * SEC;
 export class GameError extends Error {}
 const fail = (msg) => { throw new GameError(msg); };
 
-export const autoMafia = (n) => (n < 7 ? 1 : n < 11 ? 2 : n < 15 ? 3 : 4);
-export const maxMafia = (n) => Math.max(1, Math.floor((n - 1) / 2));
+// 1 up to 6 players, then one more for every 4.
+export const autoMafia = (n) => Math.min(MAX_MAFIA, Math.max(1, Math.floor((n + 1) / 4)));
+export const maxMafia = (n) => Math.min(MAX_MAFIA, Math.max(1, Math.floor((n - 1) / 2)));
 
 export const cleanName = (s) =>
   String(s ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 14).trim();
@@ -269,7 +271,7 @@ export class Game {
         const s = this.settings;
         if (['room', 'online'].includes(a.mode)) s.mode = a.mode;
         if ([1, 2, 3, 5, 8].includes(a.talk)) s.talk = a.talk;
-        if ([0, 1, 2, 3, 4].includes(a.mafia)) s.mafia = a.mafia;
+        if (Number.isInteger(a.mafia) && a.mafia >= 0 && a.mafia <= MAX_MAFIA) s.mafia = a.mafia;
         if (typeof a.reveal === 'boolean') s.reveal = a.reveal;
         return;
       }
@@ -374,4 +376,4 @@ export class Game {
   }
 }
 
-const BOT_NAMES = ['Bruno', 'Mira', 'Otto', 'Pari', 'Gus', 'Noor', 'Felix', 'Juhi', 'Hugo', 'Lola', 'Kabir', 'Wren', 'Zoya', 'Milo', 'Tara', 'Dev'];
+const BOT_NAMES = ['Bruno', 'Mira', 'Otto', 'Pari', 'Gus', 'Noor', 'Felix', 'Juhi', 'Hugo', 'Lola', 'Kabir', 'Wren', 'Zoya', 'Milo', 'Tara', 'Dev', 'Anya', 'Rohan', 'Nina', 'Leo', 'Isha', 'Theo', 'Maya', 'Arjun', 'Cleo', 'Sami'];

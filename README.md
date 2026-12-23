@@ -1,6 +1,6 @@
 # Who Dunnit
 
-Your online Mafia game which requires no god. The game deals the roles, runs the night, counts the votes and calls the winner.
+Your online Mafia game which requires no god, for 4 to 25 players. The game deals the roles, runs the night, counts the votes and calls the winner.
 
 ## Play on GitHub Pages
 The `docs` folder is the whole site. In the repo's Settings, under Pages, choose **Deploy from a branch**, then `main` and `/docs`.
